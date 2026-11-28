@@ -31,14 +31,14 @@ export const useUserAuthStore = defineStore("authstore", () => {
 
   // ===== Getters =====
   const isPasswordMatching = computed<boolean>(
-    () => password.value === confirmPassword.value
+    () => password.value === confirmPassword.value,
   );
   const isAuthenticated = computed<boolean>(() => !!currentUser.value);
   const isVerified = computed<boolean>(
-    () => !!currentUser.value?.email_verified_at
+    () => !!currentUser.value?.email_verified_at,
   );
   const needsVerification = computed<boolean>(
-    () => isAuthenticated.value && !isVerified.value
+    () => isAuthenticated.value && !isVerified.value,
   );
   const canResend = computed<boolean>(() => {
     if (!needsVerification.value) return false;
@@ -46,7 +46,7 @@ export const useUserAuthStore = defineStore("authstore", () => {
     return Date.now() - resend.lastSentAt > 60000; // 60s throttle
   });
   const activeTimezone = computed<string>(
-    () => timezone.value || browserTimeZone()
+    () => timezone.value || browserTimeZone(),
   );
 
   // ===== Actions =====
@@ -167,7 +167,7 @@ export const useUserAuthStore = defineStore("authstore", () => {
             password: password.value,
             password_confirmation: confirmPassword.value,
           },
-          router
+          router,
         );
         return !!result;
       } else {
@@ -215,7 +215,7 @@ export const useUserAuthStore = defineStore("authstore", () => {
       if (!error.email && !error.password) {
         const result = await loginUser(
           { email: email.value, password: password.value },
-          router
+          router,
         );
         return !!result;
       } else {
