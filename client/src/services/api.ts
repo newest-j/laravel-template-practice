@@ -20,6 +20,31 @@ const rootApi = axios.create({
 // cookie-authenticated requests that send data
 // (POST, PUT, PATCH, DELETE).
 
+// with this no need to do the initializeCsrf in all request
+
+// function getCookie(name: string) {
+//   return document.cookie
+//     .split("; ")
+//     .find((cookie) => cookie.startsWith(`${name}=`))
+//     ?.split("=")[1];
+// }
+
+// api.interceptors.request.use(async (config) => {
+//   const method = config.method?.toUpperCase();
+//   const isStateChangingRequest =
+//     method && !["GET", "HEAD", "OPTIONS"].includes(method);
+//   if (isStateChangingRequest && config.url !== "/sanctum/csrf-cookie") {
+//     if (!getCookie("XSRF-TOKEN")) {
+//       await api.get("/sanctum/csrf-cookie");
+//     }
+//     const crsfToken = getCookie("XSRF-TOKEN");
+//     if (crsfToken) {
+//       config.headers["X-XSRF-TOKEN"] = decodeURIComponent(crsfToken);
+//     }
+//   }
+//   return config;
+// });
+
 export const initializeCsrf = async () => {
   try {
     await rootApi.get("/sanctum/csrf-cookie");
@@ -50,7 +75,7 @@ api.interceptors.response.use(
   (error) => {
     console.error("API error:", error.response?.data || error.message);
     return Promise.reject(error);
-  }
+  },
 );
 
 rootApi.interceptors.response.use(
@@ -58,7 +83,7 @@ rootApi.interceptors.response.use(
   (error) => {
     console.error("API error:", error.response?.data || error.message);
     return Promise.reject(error);
-  }
+  },
 );
 
 // auth services
@@ -93,7 +118,7 @@ export const authuser = {
       // }
     } catch (error: any) {
       throw new Error(
-        error?.response?.data?.message || error?.message || "Login failed"
+        error?.response?.data?.message || error?.message || "Login failed",
       );
     }
   },
@@ -108,7 +133,7 @@ export const authuser = {
     } catch (error: any) {
       // logout does not need to be block even it there is an error it must still work
       throw new Error(
-        error?.response?.data?.message || error?.message || "Logout failed"
+        error?.response?.data?.message || error?.message || "Logout failed",
       );
     }
   },
@@ -160,7 +185,7 @@ export const paymentService = {
     } catch (error: any) {
       console.error("Payment initialization error:", error);
       throw new Error(
-        error?.response?.data?.message || "Payment initialization failed"
+        error?.response?.data?.message || "Payment initialization failed",
       );
     }
   },
@@ -168,13 +193,13 @@ export const paymentService = {
   async verifyPayment(transactionId: string) {
     try {
       const { data } = await rootApi.get(
-        `/callback?transaction_id=${transactionId}`
+        `/callback?transaction_id=${transactionId}`,
       );
       return data;
     } catch (error: any) {
       console.error("Payment verification error:", error);
       throw new Error(
-        error?.response?.data?.message || "Payment verification failed"
+        error?.response?.data?.message || "Payment verification failed",
       );
     }
   },
@@ -182,13 +207,13 @@ export const paymentService = {
   async transactionDetails(transactionId: string) {
     try {
       const { data } = await rootApi.get(
-        `/transaction?transaction_id=${transactionId}`
+        `/transaction?transaction_id=${transactionId}`,
       );
       return data;
     } catch (error: any) {
       console.error("Fetching details failed:", error);
       throw new Error(
-        error?.response?.data?.message || "No Payment details data"
+        error?.response?.data?.message || "No Payment details data",
       );
     }
   },
@@ -196,13 +221,13 @@ export const paymentService = {
   async checkSubscription(transactionId: string) {
     try {
       const { data } = await rootApi.get(
-        `/subscription?transaction_id=${transactionId}`
+        `/subscription?transaction_id=${transactionId}`,
       );
       return data;
     } catch (error: any) {
       console.error("subscription check failed:", error);
       throw new Error(
-        error?.response?.data?.message || "No subscription  data"
+        error?.response?.data?.message || "No subscription  data",
       );
     }
   },
