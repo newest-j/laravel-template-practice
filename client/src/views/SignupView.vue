@@ -9,12 +9,12 @@
             id="name"
             type="text"
             placeholder="John Doe"
-            v-model="userAuth.name"
+            v-model="name"
             autocomplete="name"
-            @blur="userAuth.validateName"
+            @blur="validateName(name)"
           />
-          <small v-if="userAuth.error.name" class="err">{{
-            userAuth.error.name
+          <small v-if="error.name" class="err">{{
+            error.name
           }}</small>
         </div>
 
@@ -24,12 +24,12 @@
             id="email"
             type="email"
             placeholder="you@example.com"
-            v-model.trim="userAuth.email"
+            v-model.trim="email"
             autocomplete="email"
-            @blur="userAuth.validateEmail"
+            @blur="validateEmail(email)"
           />
-          <small v-if="userAuth.error.email" class="err">{{
-            userAuth.error.email
+          <small v-if="error.email" class="err">{{
+            error.email
           }}</small>
         </div>
 
@@ -39,12 +39,12 @@
             id="password"
             type="password"
             placeholder="Test1234#"
-            v-model="userAuth.password"
+            v-model="password"
             autocomplete="new-password"
-            @blur="userAuth.validatePassword"
+            @blur="validatePassword(password)"
           />
-          <small v-if="userAuth.error.password" class="err">{{
-            userAuth.error.password
+          <small v-if="error.password" class="err">{{
+            error.password
           }}</small>
         </div>
 
@@ -55,12 +55,12 @@
             name="password_confirmation"
             type="password"
             placeholder="••••••••"
-            v-model="userAuth.confirmPassword"
+            v-model="confirmPassword"
             autocomplete="new-password"
-            @blur="userAuth.validateConfirmPassword"
+            @blur="validateConfirmPassword(password, confirmPassword)"
           />
-          <small v-if="userAuth.error.confirmPassword" class="err">{{
-            userAuth.error.confirmPassword
+          <small v-if="error.confirmPassword" class="err">{{
+            error.confirmPassword
           }}</small>
         </div>
 
@@ -83,15 +83,45 @@
 </template>
 
 <script setup lang="ts">
-// No logic yet — you’ll handle that yourself
+import { useToast } from "vue-toastification";
+import { useValidation } from "@/composables/useValidation";
+import { ref } from "vue";
 import { useUserAuthStore } from "../stores/UserStore";
 import { useRouter } from "vue-router";
 
 const userAuth = useUserAuthStore();
+const name = ref("");
+const email = ref("");
+const password = ref("");
+const confirmPassword = ref("");
+const { error, clearErrors, validateName, validateEmail, validatePassword, validateConfirmPassword } = useValidation();
+const toast = useToast();
 const router = useRouter();
 
 const onSubmit = async () => {
-  await userAuth.handleSubmit(router);
+  validateName(name.value);
+  validateEmail(email.value);
+  validatePassword(password.value);
+  validateConfirmPassword(password.value, confirmPassword.value);
+  if (error.name || error.email || error.password || error.confirmPassword) {
+    toast.error("Please fix the validation errors");
+    return;
+  }
+
+  const user = await userAuth.createUser({
+    name: name.value,
+    email: email.value,
+    password: password.value,
+    password_confirmation: confirmPassword.value,
+  });
+  if (user) {
+    name.value = "";
+    email.value = "";
+    password.value = "";
+    confirmPassword.value = "";
+    clearErrors();
+    await router.replace("/dashboard");
+  }
 };
 
 const continueWithGoogle = () => {

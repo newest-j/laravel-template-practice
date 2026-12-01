@@ -9,12 +9,12 @@
             id="email"
             type="email"
             placeholder="you@example.com"
-            v-model.trim="userAuth.email"
+            v-model.trim="email"
             autocomplete="email"
-            @blur="userAuth.validateEmail"
+            @blur="validateEmail(email)"
           />
-          <small v-if="userAuth.error.email" class="err">{{
-            userAuth.error.email
+          <small v-if="error.email" class="err">{{
+            error.email
           }}</small>
         </div>
 
@@ -24,12 +24,12 @@
             id="password"
             type="password"
             placeholder="••••••••"
-            v-model="userAuth.password"
+            v-model="password"
             autocomplete="current-password"
-            @blur="userAuth.validatePassword"
+            @blur="validatePassword(password)"
           />
-          <small v-if="userAuth.error.password" class="err">{{
-            userAuth.error.password
+          <small v-if="error.password" class="err">{{
+            error.password
           }}</small>
         </div>
 
@@ -59,15 +59,37 @@
 </template>
 
 <script setup lang="ts">
-// No logic here — you'll add your own
+import { useToast } from "vue-toastification";
+import { useValidation } from "@/composables/useValidation";
+import { ref } from "vue";
 import { useUserAuthStore } from "../stores/UserStore";
 import { useRouter } from "vue-router";
 
 const userAuth = useUserAuthStore();
+const email = ref("");
+const password = ref("");
+const { error, clearErrors, validateEmail, validatePassword } = useValidation();
+const toast = useToast();
 const router = useRouter();
 
 const onSubmit = async () => {
-  await userAuth.handleLogin(router);
+  validateEmail(email.value);
+  validatePassword(password.value);
+  if (error.email || error.password) {
+    toast.error("Please fix the validation errors");
+    return;
+  }
+
+  const user = await userAuth.loginUser({
+    email: email.value,
+    password: password.value,
+  });
+  if (user) {
+    email.value = "";
+    password.value = "";
+    clearErrors();
+    await router.replace("/dashboard");
+  }
 };
 
 const continueWithGoogle = () => {

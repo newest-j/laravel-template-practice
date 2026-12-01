@@ -8,12 +8,12 @@
           <input
             id="email"
             type="email"
-            v-model.trim="userAuth.email"
-            @blur="userAuth.validateEmail()"
+            v-model.trim="email"
+            @blur="validateEmail(email)"
             autocomplete="email"
           />
-          <span v-if="userAuth.error.email" class="err">{{
-            userAuth.error.email
+          <span v-if="error.email" class="err">{{
+            error.email
           }}</span>
         </div>
         <button type="submit" class="login-btn" :disabled="userAuth.isLoading">
@@ -29,14 +29,18 @@
 </template>
 
 <script setup lang="ts">
+import { useValidation } from "@/composables/useValidation";
+import { ref } from "vue";
 import { useUserAuthStore } from "@/stores/UserStore";
 const userAuth = useUserAuthStore();
+const email = ref("");
+const { error, validateEmail } = useValidation();
 
 const submit = async () => {
-  userAuth.validateEmail();
-  if (userAuth.error.email) return;
-  if (!userAuth.email) return;
-  await userAuth.requestPasswordReset(userAuth.email);
+  validateEmail(email.value);
+  if (error.email) return;
+  if (!email.value) return;
+  await userAuth.requestPasswordReset(email.value);
 };
 </script>
 

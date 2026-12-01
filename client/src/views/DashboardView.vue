@@ -6,7 +6,12 @@
       <!-- Added: show verified timestamp -->
       <p v-if="userAuth.currentUser?.email_verified_at" class="verified-info">
         Verified at:
-        {{ userAuth.formatTs(userAuth.currentUser.email_verified_at) }}
+        {{
+          formatTimestamp(
+            userAuth.currentUser.email_verified_at,
+            userAuth.activeTimezone,
+          )
+        }}
         <small>({{ userAuth.activeTimezone }})</small>
       </p>
 
@@ -112,12 +117,12 @@
             <input
               id="password"
               type="password"
-              v-model="userAuth.password"
-              @blur="userAuth.validatePassword()"
+              v-model="password"
+              @blur="validatePassword(password)"
               autocomplete="new-password"
             />
-            <span v-if="userAuth.error.password" class="err">{{
-              userAuth.error.password
+            <span v-if="error.password" class="err">{{
+              error.password
             }}</span>
           </div>
 
@@ -126,12 +131,12 @@
             <input
               id="password_confirmation"
               type="password"
-              v-model="userAuth.confirmPassword"
-              @blur="userAuth.validateConfirmPassword()"
+              v-model="confirmPassword"
+              @blur="validateConfirmPassword(password, confirmPassword)"
               autocomplete="new-password"
             />
-            <span v-if="userAuth.error.confirmPassword" class="err">{{
-              userAuth.error.confirmPassword
+            <span v-if="error.confirmPassword" class="err">{{
+              error.confirmPassword
             }}</span>
           </div>
 
@@ -156,12 +161,12 @@
             <input
               id="name"
               type="text"
-              v-model.trim="userAuth.name"
-              @blur="userAuth.validateName()"
+              v-model.trim="name"
+              @blur="validateName(name)"
               autocomplete="name"
             />
-            <span v-if="userAuth.error.name" class="err">{{
-              userAuth.error.name
+            <span v-if="error.name" class="err">{{
+              error.name
             }}</span>
           </div>
 
@@ -170,12 +175,12 @@
             <input
               id="email"
               type="email"
-              v-model.trim="userAuth.email"
-              @blur="userAuth.validateEmail()"
+              v-model.trim="email"
+              @blur="validateEmail(email)"
               autocomplete="email"
             />
-            <span v-if="userAuth.error.email" class="err">{{
-              userAuth.error.email
+            <span v-if="error.email" class="err">{{
+              error.email
             }}</span>
           </div>
 
@@ -194,12 +199,19 @@
 </template>
 
 <script setup lang="ts">
+import { useValidation } from "@/composables/useValidation";
 import { ref, onBeforeUnmount } from "vue";
 import { useUserAuthStore } from "../stores/UserStore";
 import { usePaymentStore } from "@/stores/PaymentStore";
+import { formatTimestamp } from "@/utils/Datetime";
 import { useRouter } from "vue-router";
 
 const userAuth = useUserAuthStore();
+const name = ref(userAuth.currentUser?.name ?? "");
+const email = ref(userAuth.currentUser?.email ?? "");
+const password = ref("");
+const confirmPassword = ref("");
+const { error, clearErrors, validateName, validateEmail, validatePassword, validateConfirmPassword } = useValidation();
 const paymentStore = usePaymentStore();
 const initOverlayActive = ref(false);
 // the userouter is for the router instance itself like to modify or navigate route e.g push or replace
@@ -218,49 +230,42 @@ const submit = async () => {
     ? ""
     : "Current password is required";
 
-  userAuth.validatePassword();
-  userAuth.validateConfirmPassword();
+  validatePassword(password.value);
+  validateConfirmPassword(password.value, confirmPassword.value);
 
   if (
     currentError.value ||
-    userAuth.error.password ||
-    userAuth.error.confirmPassword
+    error.password ||
+    error.confirmPassword
   )
     return;
 
   const ok = await userAuth.changePassword({
     current_password: currentPassword.value,
-    password: userAuth.password,
-    password_confirmation: userAuth.confirmPassword,
+    password: password.value,
+    password_confirmation: confirmPassword.value,
   });
 
   if (ok) {
     // clear sensitive fields
     currentPassword.value = "";
-    userAuth.password = "";
-    userAuth.confirmPassword = "";
+    password.value = "";
+    confirmPassword.value = "";
+    clearErrors(["password", "confirmPassword"]);
   }
 };
 
-// Prefill from currentUser if available
-if (userAuth.currentUser) {
-  if (!userAuth.name) userAuth.name = userAuth.currentUser.name;
-  if (!userAuth.email) userAuth.email = userAuth.currentUser.email;
-}
-
 const submitprofileupdate = async () => {
-  userAuth.validateName();
-  userAuth.validateEmail();
-  if (userAuth.error.name || userAuth.error.email) return;
+  validateName(name.value);
+  validateEmail(email.value);
+  if (error.name || error.email) return;
 
-  const ok = await userAuth.changeProfileInformation({
-    name: userAuth.name,
-    email: userAuth.email,
-  });
+  const payload = { name: name.value, email: email.value };
+  const ok = await userAuth.changeProfileInformation(payload);
 
   if (ok && userAuth.currentUser) {
-    userAuth.currentUser.name = userAuth.name;
-    userAuth.currentUser.email = userAuth.email;
+    userAuth.currentUser.name = payload.name;
+    userAuth.currentUser.email = payload.email;
   }
 };
 
@@ -281,24 +286,11 @@ const makeQuickPayment = async (amount: number) => {
     12000: 5, // Starter
   };
 
-  paymentStore.planId = mapping[amount] ?? null;
-  paymentStore.customerEmail = userAuth.currentUser?.email || "";
-  paymentStore.customerName = userAuth.currentUser?.name || "";
-  // const planName =
-  //   amount === 5000
-  //     ? "Basic"
-  //     : amount === 10000
-  //     ? "Pro"
-  //     : amount === 25000
-  //     ? "Standard"
-  //     : amount === 40000
-  //     ? "Enterprise"
-  //     : amount === 12000
-  //     ? "Starter"
-  //     : "Plan";
-  // Frontend no longer sends description; backend derives it
-
-  const success = await paymentStore.initializePayment();
+  const success = await paymentStore.initializePayment({
+    plan_id: mapping[amount] ?? null,
+    customer_email: userAuth.currentUser?.email || "",
+    customer_name: userAuth.currentUser?.name || "",
+  });
   if (!success) {
     console.error("Quick payment initialization failed");
   }

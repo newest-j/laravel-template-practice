@@ -5,7 +5,7 @@
       <form @submit.prevent="submit">
         <div class="form-group">
           <label>Email</label>
-          <p class="readonly-value">{{ userAuth.email }}</p>
+          <p class="readonly-value">{{ email }}</p>
         </div>
 
         <div class="form-group">
@@ -13,12 +13,12 @@
           <input
             id="password"
             type="password"
-            v-model="userAuth.password"
-            @blur="userAuth.validatePassword()"
+            v-model="password"
+            @blur="validatePassword(password)"
             autocomplete="new-password"
           />
-          <span v-if="userAuth.error.password" class="err">{{
-            userAuth.error.password
+          <span v-if="error.password" class="err">{{
+            error.password
           }}</span>
         </div>
 
@@ -27,12 +27,12 @@
           <input
             id="password_confirmation"
             type="password"
-            v-model="userAuth.confirmPassword"
-            @blur="userAuth.validateConfirmPassword()"
+            v-model="confirmPassword"
+            @blur="validateConfirmPassword(password, confirmPassword)"
             autocomplete="new-password"
           />
-          <span v-if="userAuth.error.confirmPassword" class="err">{{
-            userAuth.error.confirmPassword
+          <span v-if="error.confirmPassword" class="err">{{
+            error.confirmPassword
           }}</span>
         </div>
 
@@ -49,11 +49,16 @@
 </template>
 
 <script setup lang="ts">
+import { useValidation } from "@/composables/useValidation";
 import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useUserAuthStore } from "@/stores/UserStore";
 
 const userAuth = useUserAuthStore();
+const email = ref("");
+const password = ref("");
+const confirmPassword = ref("");
+const { error, clearErrors, validatePassword, validateConfirmPassword } = useValidation();
 const route = useRoute();
 const router = useRouter();
 
@@ -64,28 +69,29 @@ onMounted(() => {
   token.value = String(route.query.token || "");
   // prefill email from query
   const qEmail = route.query.email ? String(route.query.email) : "";
-  if (qEmail) userAuth.email = qEmail;
+  if (qEmail) email.value = qEmail;
 });
 
 const submit = async () => {
   // run validations
-  userAuth.validatePassword();
-  userAuth.validateConfirmPassword();
+  validatePassword(password.value);
+  validateConfirmPassword(password.value, confirmPassword.value);
 
-  if (!token.value || !userAuth.email) return;
-  if (userAuth.error.password || userAuth.error.confirmPassword) return;
+  if (!token.value || !email.value) return;
+  if (error.password || error.confirmPassword) return;
 
   const ok = await userAuth.performPasswordReset({
     token: token.value,
-    email: userAuth.email,
-    password: userAuth.password,
-    password_confirmation: userAuth.confirmPassword,
+    email: email.value,
+    password: password.value,
+    password_confirmation: confirmPassword.value,
   });
 
   if (ok) {
     // optional: clear sensitive fields
-    userAuth.password = "";
-    userAuth.confirmPassword = "";
+    password.value = "";
+    confirmPassword.value = "";
+    clearErrors();
     router.replace({ name: "login" });
   }
 };

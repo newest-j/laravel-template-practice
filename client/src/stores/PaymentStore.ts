@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import { paymentService } from "@/services/api.ts";
+import { paymentService } from "@/services/paymentService";
 import type Payment from "@/Typescript/Payment";
 
 export const usePaymentStore = defineStore("payment", () => {
@@ -11,11 +11,6 @@ export const usePaymentStore = defineStore("payment", () => {
   const subscriptionData = ref<any>(null);
   const transactionStatus = ref<string | null>(null);
   const flowType = ref<"redirect" | null>(null);
-  const planId = ref<number | null>(null);
-
-  // Form data (frontend only sends these; backend handles the rest)
-  const customerEmail = ref<string>("");
-  const customerName = ref<string>("");
 
   // Computed
   const hasSubscription = computed<boolean>(
@@ -33,36 +28,16 @@ export const usePaymentStore = defineStore("payment", () => {
     transactionStatus.value = null;
     error.value = null;
     flowType.value = null;
-    planId.value = null;
   };
 
-  const initializePayment = async () => {
+  const initializePayment = async (payload: Payment) => {
     isLoading.value = true;
 
     try {
-      const payload: Payment = {
-        plan_id: planId.value,
-        customer_email: customerEmail.value,
-        customer_name: customerName.value,
-      };
-
-      const response = await paymentService.initializePayment(payload);
-
-      // Support different response shapes from backend
-      const link =
-        response?.link ||
-        response?.data?.link ||
-        response?.redirect_url ||
-        response?.redirect; // backend returns 'redirect'
-
-      // Redirect to payment page provided by backend
-      if (link) {
-        flowType.value = "redirect";
-        window.location.href = link;
-        return true;
-      } else {
-        throw new Error("Payment link not received");
-      }
+      const link = await paymentService.initializePayment(payload);
+      flowType.value = "redirect";
+      window.location.href = link;
+      return true;
     } catch (err: any) {
       error.value = err.message || "Payment initialization failed";
       return false;
@@ -131,12 +106,7 @@ export const usePaymentStore = defineStore("payment", () => {
     paymentData,
     transactionStatus,
     flowType,
-    planId,
     subscriptionData,
-
-    // Form data
-    customerEmail,
-    customerName,
 
     // Computed
     hasSubscription,
